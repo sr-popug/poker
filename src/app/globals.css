@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  --color-felt-950: #050b08;
+  --color-felt-900: #07110c;
+  --color-felt-800: #0a1912;
+  --color-felt-700: #0e2318;
+  --color-surface: #0b1a13;
+  --color-surface-2: #10251b;
+  --color-cream: #f5f2e9;
+  --color-muted: #91a69b;
+  --color-line: rgba(255, 255, 255, 0.09);
+  --color-gold-200: #f8e8c6;
+  --color-gold-300: #f0d29a;
+  --color-gold-400: #e5ba70;
+  --color-gold-500: #d4a04e;
+  --color-gold-600: #ad7c35;
+  --color-win: #62d6a0;
+  --color-lose: #f07a7a;
+  --color-info: #8db4ff;
+
+  --radius-4xl: 2rem;
+  --radius-5xl: 2.5rem;
+}
+
+:root {
+  color-scheme: dark;
+  /* Высота нижней навигации: контент и плавающие панели выравниваются по ней. */
+  --nav-height: calc(63px + max(env(safe-area-inset-bottom), 0.75rem));
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-felt-950);
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+}
+
+::selection {
+  background: rgba(229, 186, 112, 0.28);
+  color: #fff;
+}
+
+button,
+a {
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+@layer utilities {
+  .app-bg {
+    background:
+      radial-gradient(900px 500px at 50% -10%, rgba(212, 160, 78, 0.14), transparent 62%),
+      radial-gradient(700px 420px at 100% 0%, rgba(52, 145, 104, 0.12), transparent 65%),
+      linear-gradient(180deg, #07110c 0%, #050b08 55%, #050b08 100%);
+  }
+
+  .felt-texture {
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      radial-gradient(rgba(0, 0, 0, 0.2) 1px, transparent 1px);
+    background-size: 22px 22px, 22px 22px;
+    background-position: 0 0, 11px 11px;
+  }
+
+  .glass {
+    background: rgba(8, 20, 14, 0.78);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  .glass-soft {
+    background: rgba(16, 37, 27, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  .text-gold-gradient {
+    background: linear-gradient(135deg, #f8e8c6 0%, #e5ba70 45%, #c99745 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-top {
+    padding-top: max(env(safe-area-inset-top), 0.75rem);
+  }
+
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+  }
+
+  .pb-nav {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .animate-rise {
+    animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-fade {
+    animation: fade 0.35s ease both;
+  }
+
+  .animate-sheet-up {
+    animation: sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-pop {
+    animation: pop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.09) 50%,
+      rgba(255, 255, 255, 0.04) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s infinite linear;
+  }
+
+  .ring-gold {
+    box-shadow:
+      0 0 0 1px rgba(229, 186, 112, 0.35),
+      0 18px 50px -18px rgba(229, 186, 112, 0.35);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(13px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
