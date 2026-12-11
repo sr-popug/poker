@@ -7,6 +7,7 @@ import {
   Coins,
   Plus,
   Search,
+  Settings,
   ShieldCheck,
   Trophy,
   UserRound,
@@ -19,7 +20,9 @@ import type { AdminUserListItem } from "@/entities/user/model/types";
 import type { TournamentSummary } from "@/entities/tournament/model/types";
 import { UserStatusBadge } from "@/entities/user/ui/user-status-badge";
 import { TournamentStatusBadge } from "@/entities/tournament/ui/tournament-status-badge";
+import { apiPost, getErrorMessage } from "@/shared/api/client";
 import { useApiQuery } from "@/shared/api/use-query";
+import { ENTRY_FEE } from "@/shared/config/app";
 import { formatDateTime, pluralRu } from "@/shared/lib/format/date";
 import { formatMoney, formatNumber } from "@/shared/lib/format/money";
 import { Avatar } from "@/shared/ui/avatar";
@@ -29,8 +32,9 @@ import { Alert, EmptyState, Skeleton } from "@/shared/ui/feedback";
 import { Input } from "@/shared/ui/input";
 import { PageHeading } from "@/shared/ui/page-heading";
 import { Tabs } from "@/shared/ui/tabs";
+import { useToast } from "@/shared/ui/toast";
 
-type Tab = "users" | "tournaments";
+type Tab = "users" | "tournaments" | "settings";
 
 export function AdminDashboardView() {
   return (
@@ -117,6 +121,11 @@ function AdminDashboard() {
             icon: <Trophy className="size-3.5" />,
             count: tournamentsQuery.data?.tournaments.length,
           },
+          {
+            value: "settings",
+            label: "Настройки",
+            icon: <Settings className="size-3.5" />,
+          },
         ]}
       />
 
@@ -184,7 +193,7 @@ function AdminDashboard() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === "tournaments" ? (
         <div className="mt-4 space-y-3">
           {tournamentsQuery.loading ? (
             <div className="space-y-2">
@@ -240,6 +249,8 @@ function AdminDashboard() {
             ))
           )}
         </div>
+      ) : (
+        <PaymentSettings />
       )}
     </div>
   );
@@ -259,6 +270,91 @@ function MiniStat({
       <span className="text-gold-400">{icon}</span>
       <p className="tnum mt-1.5 text-[18px] font-bold leading-none">{value}</p>
       <p className="mt-0.5 text-[10px] text-muted">{label}</p>
+    </div>
+  );
+}
+
+function PaymentSettings() {
+  const query = useApiQuery<{ url: string }>("/api/admin/settings/payment");
+
+  if (query.loading) return <Skeleton className="mt-4 h-44" />;
+  if (query.error) {
+    return (
+      <div className="mt-4">
+        <Alert tone="error">{query.error}</Alert>
+      </div>
+    );
+  }
+
+  return (
+    <PaymentSettingsForm
+      key={query.data?.url}
+      initialUrl={query.data?.url ?? ""}
+    />
+  );
+}
+
+function PaymentSettingsForm({ initialUrl }: { initialUrl: string }) {
+  const { toast } = useToast();
+  const [url, setUrl] = useState(initialUrl);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setError(null);
+    setSaving(true);
+    try {
+      const result = await apiPost<{ url: string }>(
+        "/api/admin/settings/payment",
+        { url },
+      );
+      setUrl(result.url);
+      toast("Ссылка на оплату сохранена", "success");
+    } catch (saveError) {
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <Card variant="elevated" padding="lg" className="space-y-3">
+        <div>
+          <h2 className="text-[15px] font-bold tracking-[-0.02em]">
+            Ссылка на оплату взноса
+          </h2>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+            Открывается при регистрации на турнир. После перевода организатор
+            подтверждает оплату в карточке турнира.
+          </p>
+        </div>
+
+        <Input
+          value={url}
+          inputMode="url"
+          placeholder="https://qr.nspk.ru/…"
+          onChange={(event) => setUrl(event.target.value)}
+        />
+
+        {error ? <Alert tone="error">{error}</Alert> : null}
+
+        <Button
+          fullWidth
+          loading={saving}
+          disabled={!url.trim()}
+          onClick={() => void save()}
+        >
+          Сохранить ссылку
+        </Button>
+      </Card>
+
+      <Card className="mt-3" padding="md">
+        <p className="text-[11px] leading-relaxed text-muted">
+          Взнос фиксированный — {formatMoney(ENTRY_FEE)}. Ссылку можно менять в
+          любой момент: новые платежи будут использовать новое значение.
+        </p>
+      </Card>
     </div>
   );
 }

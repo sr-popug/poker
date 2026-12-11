@@ -1,5 +1,5 @@
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
-export type PaymentProviderName = "mock" | "yookassa";
+export type PaymentProviderName = "sbp";
 
 export interface Payment {
   id: string;

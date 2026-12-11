@@ -14,11 +14,11 @@ import {
   createPaymentRecord,
   findLatestPaymentForRegistration,
   findPaymentById,
-  findPaymentByProviderId,
   markPaymentFailed,
   markPaymentPaid,
   updatePaymentProviderData,
 } from "@/entities/payment/api/payment-repository";
+import { getPaymentUrl } from "@/entities/payment/api/payment-settings";
 import type { Payment } from "@/entities/payment/model/types";
 import type { Registration } from "@/entities/registration/model/types";
 import {
@@ -32,6 +32,7 @@ import {
 import { findUserById } from "@/entities/user/api/user-repository";
 import type { User } from "@/entities/user/model/types";
 import { isOnboarded } from "@/entities/user/model/types";
+import { ENTRY_FEE } from "@/shared/config/app";
 import {
   getAppUrl,
   getPaymentProvider,
@@ -60,15 +61,15 @@ async function createPaymentForRegistration(
     userId: user.id,
     tournamentId: tournament.id,
     registrationId: registration.id,
-    amount: tournament.buyIn,
+    amount: ENTRY_FEE,
     provider: provider.name,
   });
 
   try {
     const providerPayment = await provider.createPayment({
       paymentId: record.id,
-      amount: tournament.buyIn,
-      description: `Взнос: ${tournament.title}`,
+      amount: ENTRY_FEE,
+      description: `Взнос за турнир ${tournament.title}`,
       returnUrl,
       metadata: {
         tournamentId: tournament.id,
@@ -124,17 +125,26 @@ export async function registerForTournament(
   if (existing?.status === "pending_payment") {
     const pending = findLatestPaymentForRegistration(existing.id);
     if (pending?.status === "pending") {
+      // Ссылку могли поменять в админке после создания платежа.
+      const url = getPaymentUrl();
+      if (pending.confirmationUrl !== url) {
+        updatePaymentProviderData(pending.id, {
+          providerPaymentId: pending.providerPaymentId ?? `sbp_${pending.id}`,
+          confirmationUrl: url,
+        });
+        return {
+          registration: existing,
+          payment: { ...pending, confirmationUrl: url },
+          waitlisted: false,
+        };
+      }
       return { registration: existing, payment: pending, waitlisted: false };
     }
   }
 
   const occupied = countOccupiedSeats(tournament.id);
   const waitlisted = occupied >= tournament.maxPlayers;
-  const status = waitlisted
-    ? "waitlist"
-    : tournament.buyIn === 0
-      ? "confirmed"
-      : "pending_payment";
+  const status = waitlisted ? "waitlist" : "pending_payment";
 
   const registration = upsertRegistration({
     tournamentId,
@@ -144,11 +154,6 @@ export async function registerForTournament(
 
   if (status === "waitlist") {
     return { registration, payment: null, waitlisted: true };
-  }
-
-  if (status === "confirmed") {
-    await notifyRegistrationConfirmed(user, tournament);
-    return { registration, payment: null, waitlisted: false };
   }
 
   const payment = await createPaymentForRegistration(user, tournament, registration);
@@ -185,23 +190,18 @@ export async function cancelRegistration(user: User, tournamentId: string) {
     if (next) {
       const nextUser = findUserById(next.userId);
       if (nextUser) {
-        if (tournament.buyIn === 0) {
-          setRegistrationStatus(next.id, "confirmed");
-          await notifyWaitlistPromoted(nextUser, tournament);
-        } else {
-          const promotedRegistration = upsertRegistration({
-            tournamentId,
-            userId: next.userId,
-            status: "pending_payment",
-          });
-          const payment = await createPaymentForRegistration(
-            nextUser,
-            tournament,
-            promotedRegistration,
-          );
-          setRegistrationStatus(promotedRegistration.id, "pending_payment", payment.id);
-          await notifyWaitlistPromoted(nextUser, tournament);
-        }
+        const promotedRegistration = upsertRegistration({
+          tournamentId,
+          userId: next.userId,
+          status: "pending_payment",
+        });
+        const payment = await createPaymentForRegistration(
+          nextUser,
+          tournament,
+          promotedRegistration,
+        );
+        setRegistrationStatus(promotedRegistration.id, "pending_payment", payment.id);
+        await notifyWaitlistPromoted(nextUser, tournament);
         promotedUserId = next.userId;
       }
     }
@@ -229,46 +229,6 @@ export async function confirmPayment(paymentId: string) {
   }
 
   return findPaymentById(payment.id)!;
-}
-
-export async function payMockPayment(user: User, paymentId: string) {
-  const payment = findPaymentById(paymentId);
-  if (!payment) throw new HttpError(404, "Платёж не найден");
-  if (payment.userId !== user.id) throw new HttpError(403, "Недостаточно прав");
-  if (payment.provider !== "mock") {
-    throw new HttpError(409, "Этот платёж подтверждается через платёжный сервис");
-  }
-  if (payment.status === "paid") {
-    return { payment, alreadyPaid: true };
-  }
-  if (payment.status !== "pending") {
-    throw new HttpError(409, "Платёж больше не может быть оплачен");
-  }
-
-  const confirmed = await confirmPayment(payment.id);
-  return { payment: confirmed, alreadyPaid: false };
-}
-
-export async function handleProviderPaymentSucceeded(
-  providerPaymentId: string,
-) {
-  const payment = findPaymentByProviderId("yookassa", providerPaymentId);
-  if (!payment) return false;
-  await confirmPayment(payment.id);
-  return true;
-}
-
-export async function handleProviderPaymentCanceled(providerPaymentId: string) {
-  const payment = findPaymentByProviderId("yookassa", providerPaymentId);
-  if (!payment) return false;
-  if (payment.status === "pending") {
-    markPaymentFailed(payment.id);
-    const registration = findRegistrationById(payment.registrationId);
-    if (registration?.status === "pending_payment") {
-      setRegistrationStatus(registration.id, "cancelled");
-    }
-  }
-  return true;
 }
 
 export async function findUpcomingForUser(userId: string) {

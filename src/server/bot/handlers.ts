@@ -3,8 +3,9 @@ import "server-only";
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 
 import {
-  applyEnvAdminRole,
-} from "@/features/auth-telegram/api/admin-access";
+  findTournamentById,
+  listTournaments,
+} from "@/entities/tournament/api/tournament-repository";
 import {
   findUserByTelegramId,
   setOnboardingStep,
@@ -14,18 +15,19 @@ import {
   setUserPhone,
   upsertTelegramUser,
 } from "@/entities/user/api/user-repository";
+import { birthDateSchema, fullNameSchema } from "@/entities/user/model/schema";
 import type { User } from "@/entities/user/model/types";
 import { isOnboarded } from "@/entities/user/model/types";
-import { birthDateSchema, fullNameSchema } from "@/entities/user/model/schema";
-import {
-  findTournamentById,
-  listTournaments,
-} from "@/entities/tournament/api/tournament-repository";
-import { formatDateTime, formatTime, parseBirthDateInput } from "@/shared/lib/format/date";
-import { formatMoney } from "@/shared/lib/format/money";
-import { escapeHtml } from "@/shared/lib/format/html";
-import { BRAND } from "@/shared/config/app";
+import { applyEnvAdminRole } from "@/features/auth-telegram/api/admin-access";
 import { getAppUrl } from "@/server/payments/provider";
+import { BRAND } from "@/shared/config/app";
+import {
+  formatDateTime,
+  formatTime,
+  parseBirthDateInput,
+} from "@/shared/lib/format/date";
+import { escapeHtml } from "@/shared/lib/format/html";
+import { formatMoney } from "@/shared/lib/format/money";
 
 const appUrl = () => getAppUrl();
 
@@ -143,7 +145,9 @@ async function sendMainMenu(ctx: Context) {
     [
       `♠️ <b>${BRAND.shortName}</b>`,
       "",
-      user ? `Здравствуйте, <b>${escapeHtml(user.fullName ?? user.firstName ?? "участник")}</b>.` : "",
+      user
+        ? `Здравствуйте, <b>${escapeHtml(user.fullName ?? user.firstName ?? "участник")}</b>.`
+        : "",
       "Регистрация на турниры, взносы и статистика — в мини-приложении.",
       "",
       "/tournaments — ближайшие турниры",
@@ -188,22 +192,25 @@ async function sendTournamentList(ctx: Context) {
   const tournaments = listTournaments({ scope: "upcoming", limit: 5 });
 
   if (tournaments.length === 0) {
-    await ctx.reply("Пока нет анонсированных турниров. Следите за сообщениями бота.");
+    await ctx.reply(
+      "Пока нет анонсированных турниров. Следите за сообщениями бота.",
+    );
     return;
   }
 
   const keyboard = new InlineKeyboard();
   const lines: string[] = ["🗓 <b>Ближайшие турниры</b>", ""];
 
-  tournaments.forEach((tournament) => {
+  tournaments.forEach(tournament => {
     lines.push(
       `<b>${escapeHtml(tournament.title)}</b> — ${formatDateTime(tournament.startsAt)} МСК`,
-      `📍 ${escapeHtml(tournament.venue)} · взнос ${formatMoney(tournament.buyIn)}`,
+      `📍 ${escapeHtml(tournament.venue)} - взнос ${formatMoney(tournament.buyIn)}`,
       "",
     );
-    const label = tournament.title.length > 40
-      ? `${tournament.title.slice(0, 38)}…`
-      : tournament.title;
+    const label =
+      tournament.title.length > 40
+        ? `${tournament.title.slice(0, 38)}…`
+        : tournament.title;
     keyboard.row().webApp(label, `${appUrl()}/tournaments/${tournament.id}`);
   });
 
@@ -240,13 +247,17 @@ async function handleText(ctx: Context, user: User) {
   if (user.onboardingStep === "birth_date" || !user.birthDate) {
     const parsedDate = parseBirthDateInput(text);
     if (!parsedDate) {
-      await ctx.reply("Не понял дату. Напишите в формате ДД.ММ.ГГГГ, например 12.03.1994.");
+      await ctx.reply(
+        "Не понял дату. Напишите в формате ДД.ММ.ГГГГ, например 12.03.1994.",
+      );
       return;
     }
 
     const parsed = birthDateSchema.safeParse(parsedDate);
     if (!parsed.success) {
-      await ctx.reply(parsed.error.issues[0]?.message ?? "Проверьте дату рождения.");
+      await ctx.reply(
+        parsed.error.issues[0]?.message ?? "Проверьте дату рождения.",
+      );
       return;
     }
 
@@ -260,7 +271,7 @@ async function handleText(ctx: Context, user: User) {
 }
 
 export function registerBotHandlers(bot: Bot) {
-  bot.command("start", async (ctx) => {
+  bot.command("start", async ctx => {
     const user = await resolveUser(ctx);
     if (!user) return;
 
@@ -285,7 +296,7 @@ export function registerBotHandlers(bot: Bot) {
     }
   });
 
-  bot.command("app", async (ctx) => {
+  bot.command("app", async ctx => {
     const user = await resolveUser(ctx);
     if (!user) return;
     if (!isOnboarded(user)) {
@@ -297,7 +308,7 @@ export function registerBotHandlers(bot: Bot) {
     });
   });
 
-  bot.command("tournaments", async (ctx) => {
+  bot.command("tournaments", async ctx => {
     const user = await resolveUser(ctx);
     if (!user) return;
     if (!isOnboarded(user)) {
@@ -307,7 +318,7 @@ export function registerBotHandlers(bot: Bot) {
     await sendTournamentList(ctx);
   });
 
-  bot.command("admin", async (ctx) => {
+  bot.command("admin", async ctx => {
     const user = await resolveUser(ctx);
     if (!user) return;
     if (user.role !== "admin") {
@@ -322,7 +333,7 @@ export function registerBotHandlers(bot: Bot) {
     });
   });
 
-  bot.command("help", async (ctx) => {
+  bot.command("help", async ctx => {
     await ctx.reply(
       [
         "<b>Помощь</b>",
@@ -337,7 +348,7 @@ export function registerBotHandlers(bot: Bot) {
     );
   });
 
-  bot.on("message:contact", async (ctx) => {
+  bot.on("message:contact", async ctx => {
     try {
       const contact = ctx.message.contact;
       const from = ctx.from;
@@ -360,10 +371,9 @@ export function registerBotHandlers(bot: Bot) {
 
       const phone = normalizePhone(contact.phone_number);
       setUserPhone(user.id, phone);
-      await ctx.reply(
-        `📱 Телефон сохранён: <b>${escapeHtml(phone)}</b>`,
-        { parse_mode: "HTML" },
-      );
+      await ctx.reply(`📱 Телефон сохранён: <b>${escapeHtml(phone)}</b>`, {
+        parse_mode: "HTML",
+      });
     } catch (error) {
       console.error("[bot] contact error", error);
       await ctx
@@ -372,7 +382,7 @@ export function registerBotHandlers(bot: Bot) {
     }
   });
 
-  bot.on("message:text", async (ctx) => {
+  bot.on("message:text", async ctx => {
     try {
       const user = await resolveUser(ctx);
       if (!user) return;
@@ -383,11 +393,13 @@ export function registerBotHandlers(bot: Bot) {
       await handleText(ctx, user);
     } catch (error) {
       console.error("[bot] onboarding error", error);
-      await ctx.reply("Что-то пошло не так. Попробуйте ещё раз или напишите /start.");
+      await ctx.reply(
+        "Что-то пошло не так. Попробуйте ещё раз или напишите /start.",
+      );
     }
   });
 
-  bot.on("callback_query:data", async (ctx) => {
+  bot.on("callback_query:data", async ctx => {
     const data = ctx.callbackQuery.data;
     const user = await resolveUser(ctx);
 
@@ -399,7 +411,9 @@ export function registerBotHandlers(bot: Bot) {
     if (data === "consent:yes") {
       setUserConsent(user.id);
       await ctx.answerCallbackQuery({ text: "Согласие сохранено" });
-      await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => undefined);
+      await ctx
+        .editMessageReplyMarkup({ reply_markup: undefined })
+        .catch(() => undefined);
       const updated = findUserByTelegramId(user.telegramId)!;
 
       await ctx.reply(
@@ -430,7 +444,9 @@ export function registerBotHandlers(bot: Bot) {
     }
 
     if (data === "consent:no") {
-      await ctx.answerCallbackQuery({ text: "Без согласия регистрация невозможна" });
+      await ctx.answerCallbackQuery({
+        text: "Без согласия регистрация невозможна",
+      });
       await ctx.reply(
         "Без согласия на обработку персональных данных мы не можем зарегистрировать вас на турниры. Нажмите «Согласен», когда будете готовы.",
         {
@@ -460,7 +476,10 @@ export function registerBotHandlers(bot: Bot) {
         ].join("\n"),
         {
           parse_mode: "HTML",
-          reply_markup: new InlineKeyboard().webApp("Открыть приложение", appUrl()),
+          reply_markup: new InlineKeyboard().webApp(
+            "Открыть приложение",
+            appUrl(),
+          ),
         },
       );
       return;

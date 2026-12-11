@@ -4,7 +4,8 @@ import { join } from "node:path";
 async function main() {
   const reset = process.argv.includes("--reset");
   const file =
-    process.env.DATABASE_PATH ?? join(process.cwd(), "data", "fsp-murmansk.db");
+    process.env.DATABASE_PATH?.trim() ||
+    join(process.cwd(), "data", "fsp-murmansk.db");
 
   if (reset) {
     for (const suffix of ["", "-wal", "-shm"]) {

@@ -20,6 +20,7 @@ import type { CreateTournamentInput } from "@/entities/tournament/model/schema";
 import { resultsSchema } from "@/entities/tournament/model/schema";
 import { findUserById } from "@/entities/user/api/user-repository";
 import type { User } from "@/entities/user/model/types";
+import { ENTRY_FEE } from "@/shared/config/app";
 import {
   notifyResultsPublished,
   notifyTournamentPublished,
@@ -48,7 +49,7 @@ export async function createTournamentByAdmin(
     description: input.description,
     startsAt: input.startsAt,
     venue: input.venue,
-    buyIn: input.buyIn,
+    buyIn: ENTRY_FEE,
     maxPlayers: input.maxPlayers,
     startingStack: input.startingStack,
     levelDurationMin: input.levelDurationMin,

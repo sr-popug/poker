@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { ENTRY_FEE } from "@/shared/config/app";
+
 export function migrateDatabase(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -94,6 +96,12 @@ export function migrateDatabase(db: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_results_user ON results(user_id);
     CREATE INDEX IF NOT EXISTS idx_results_tournament ON results(tournament_id, place);
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Миграция с денежных призов на фишки: старые базы хранили prize.
@@ -141,5 +149,20 @@ export function migrateDatabase(db: DatabaseSync) {
     db.exec("ALTER TABLE results DROP COLUMN prize;");
   }
 
-  db.exec("PRAGMA user_version = 2;");
+  // Оплата взноса: фиксированная СБП-ссылка, подтверждение организатором.
+  const paymentColumns = db
+    .prepare("PRAGMA table_info(payments)")
+    .all() as Array<{ name: string }>;
+
+  if (paymentColumns.some((column) => column.name === "qr_payload")) {
+    db.exec("ALTER TABLE payments DROP COLUMN qr_payload;");
+  }
+
+  db.exec("UPDATE payments SET provider = 'sbp' WHERE provider <> 'sbp';");
+  db.prepare("UPDATE tournaments SET buy_in = ? WHERE buy_in <> ?").run(
+    ENTRY_FEE,
+    ENTRY_FEE,
+  );
+
+  db.exec("PRAGMA user_version = 4;");
 }

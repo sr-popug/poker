@@ -23,6 +23,7 @@ import { apiPost, getErrorMessage } from "@/shared/api/client";
 import {
   DEFAULT_STARTING_STACK,
   DEFAULT_VENUE,
+  ENTRY_FEE,
   MAX_PLAYERS,
   MIN_PLAYERS,
 } from "@/shared/config/app";
@@ -34,8 +35,6 @@ import { Alert } from "@/shared/ui/feedback";
 import { Checkbox, Field, Input, Textarea } from "@/shared/ui/input";
 import { BackLink, PageHeading } from "@/shared/ui/page-heading";
 import { useToast } from "@/shared/ui/toast";
-
-const BUY_IN_PRESETS = [0, 1000, 2000, 3000, 5000, 10000];
 
 function defaultStartValue() {
   return `${toMskInputValue(new Date(Date.now() + 2 * 86_400_000).toISOString()).slice(0, 10)}T19:00`;
@@ -57,7 +56,6 @@ function CreateTournamentForm() {
   const [description, setDescription] = useState("");
   const [startsAtLocal, setStartsAtLocal] = useState(defaultStartValue);
   const [venue, setVenue] = useState(DEFAULT_VENUE);
-  const [buyIn, setBuyIn] = useState("3000");
   const [maxPlayers, setMaxPlayers] = useState("27");
   const [startingStack, setStartingStack] = useState(
     String(DEFAULT_STARTING_STACK),
@@ -68,8 +66,6 @@ function CreateTournamentForm() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const buyInNumber = Number(buyIn) || 0;
 
   async function handleSubmit() {
     setError(null);
@@ -89,7 +85,6 @@ function CreateTournamentForm() {
       description,
       startsAt,
       venue,
-      buyIn: Number(buyIn) || 0,
       maxPlayers: Number(maxPlayers),
       startingStack: Number(startingStack),
       levelDurationMin: Number(levelDurationMin),
@@ -167,62 +162,31 @@ function CreateTournamentForm() {
           />
         </Field>
 
-        <div className='grid grid-cols-2 gap-3'>
-          <Field
-            label='Дата и время'
-            hint='МСК'
-            htmlFor='startsAt'
-            error={fieldErrors.startsAt}
-          >
-            <div className='relative'>
-              <CalendarDays className='pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted/60' />
-              <Input
-                id='startsAt'
-                type='datetime-local'
-                className='pl-9 text-[13px]'
-                value={startsAtLocal}
-                invalid={Boolean(fieldErrors.startsAt)}
-                onChange={event => setStartsAtLocal(event.target.value)}
-              />
-            </div>
-          </Field>
-          <Field label='Взнос, ₽' htmlFor='buyIn' error={fieldErrors.buyIn}>
-            <div className='relative'>
-              <Coins className='pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted/60' />
-              <Input
-                id='buyIn'
-                type='number'
-                inputMode='numeric'
-                min={0}
-                className='pl-9'
-                value={buyIn}
-                invalid={Boolean(fieldErrors.buyIn)}
-                onChange={event => setBuyIn(event.target.value)}
-              />
-            </div>
-          </Field>
-        </div>
+        <Field
+          label='Дата и время'
+          hint='МСК'
+          htmlFor='startsAt'
+          error={fieldErrors.startsAt}
+        >
+          <div className='relative'>
+            <CalendarDays className='pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted/60' />
+            <Input
+              id='startsAt'
+              type='datetime-local'
+              className='pl-9 text-[13px]'
+              value={startsAtLocal}
+              invalid={Boolean(fieldErrors.startsAt)}
+              onChange={event => setStartsAtLocal(event.target.value)}
+            />
+          </div>
+        </Field>
 
-        <div className='flex flex-wrap gap-1.5'>
-          {BUY_IN_PRESETS.map(preset => {
-            const active = buyInNumber === preset;
-            return (
-              <button
-                key={preset}
-                type='button'
-                onClick={() => setBuyIn(String(preset))}
-                className={
-                  active
-                    ? "rounded-full border border-gold-400/40 bg-gold-400/15 px-3 py-1.5 text-[11px] font-semibold text-gold-200"
-                    : "rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:text-cream"
-                }
-              >
-                {preset === 0
-                  ? "Бесплатно"
-                  : `${new Intl.NumberFormat("ru-RU").format(preset)} ₽`}
-              </button>
-            );
-          })}
+        <div className='flex items-center gap-2 rounded-2xl border border-line bg-white/[0.03] px-4 py-3 text-[12px] text-muted'>
+          <Coins className='size-4 shrink-0 text-gold-400' />
+          Взнос за участие фиксированный —{' '}
+          <span className='font-semibold text-cream'>
+            {new Intl.NumberFormat('ru-RU').format(ENTRY_FEE)} ₽
+          </span>
         </div>
 
         <Field

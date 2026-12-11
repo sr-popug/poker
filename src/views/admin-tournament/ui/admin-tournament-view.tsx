@@ -323,7 +323,11 @@ function AdminTournamentScreen() {
           ) : (
             <div className="divide-y divide-line/50">
               {data.participants.map((participant) => (
-                <ParticipantRow key={participant.userId} participant={participant} />
+                <ParticipantRow
+                  key={participant.userId}
+                  participant={participant}
+                  onConfirmed={() => void query.reload()}
+                />
               ))}
             </div>
           )}
@@ -411,7 +415,32 @@ function AdminTournamentScreen() {
   );
 }
 
-function ParticipantRow({ participant }: { participant: AdminParticipant }) {
+function ParticipantRow({
+  participant,
+  onConfirmed,
+}: {
+  participant: AdminParticipant;
+  onConfirmed: () => void;
+}) {
+  const { toast } = useToast();
+  const [confirming, setConfirming] = useState(false);
+
+  async function confirmPayment() {
+    if (!participant.paymentId) return;
+    setConfirming(true);
+    try {
+      await apiPost(`/api/admin/payments/${participant.paymentId}/confirm`);
+      hapticNotification("success");
+      toast(`Оплата подтверждена: ${participant.fullName}`, "success");
+      onConfirmed();
+    } catch (error) {
+      hapticNotification("error");
+      toast(getErrorMessage(error), "error");
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   return (
     <div className="flex items-center gap-3 px-3.5 py-3">
       <Avatar
@@ -437,7 +466,16 @@ function ParticipantRow({ participant }: { participant: AdminParticipant }) {
           ) : null}
         </div>
       </div>
-      {participant.place ? (
+      {participant.paymentStatus === "pending" && participant.paymentId ? (
+        <Button
+          variant="success"
+          size="sm"
+          loading={confirming}
+          onClick={() => void confirmPayment()}
+        >
+          Подтвердить
+        </Button>
+      ) : participant.place ? (
         <Badge tone={participant.place === 1 ? "gold" : "neutral"}>
           {participant.place} место
         </Badge>

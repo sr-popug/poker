@@ -17,7 +17,8 @@ const holder = globalThis as DatabaseHolder;
 
 function createDatabase() {
   const file =
-    process.env.DATABASE_PATH ?? join(process.cwd(), "data", "fsp-murmansk.db");
+    process.env.DATABASE_PATH?.trim() ||
+    join(process.cwd(), "data", "fsp-murmansk.db");
 
   mkdirSync(dirname(file), { recursive: true });
 

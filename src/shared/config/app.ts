@@ -7,7 +7,8 @@ export const BRAND = {
   name: "Мурманская федерация спортивного покера",
   city: "Мурманск",
   tagline: "Спортивный покер · Мурманск",
-  supportUrl: process.env.NEXT_PUBLIC_SUPPORT_URL ?? "https://t.me/fsp_murmansk",
+  supportUrl:
+    process.env.NEXT_PUBLIC_SUPPORT_URL ?? "https://t.me/fsp_murmansk",
   botUsername: process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "",
   timeZone: "Europe/Moscow",
   timeZoneLabel: "МСК",
@@ -32,6 +33,13 @@ export const TOURNAMENT_STATUS_LABEL = {
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 500;
 
-/** Спортивный покер без денежных призов: у всех одинаковый стартовый стек. */
 export const DEFAULT_STARTING_STACK = 75_000;
 export const DEFAULT_VENUE = "г. Мурманск, ул. Инженерная, 22";
+
+/** Фиксированный взнос за участие в турнире, ₽. */
+export const ENTRY_FEE = 1500;
+
+/** СБП-ссылка на оплату взноса по умолчанию (меняется в админ-панели). */
+export const DEFAULT_PAYMENT_URL =
+  process.env.NEXT_PUBLIC_PAYMENT_URL ||
+  "https://qr.nspk.ru/AS20005HC550AVJF82T8JOTSUFIGCA01";

@@ -25,11 +25,6 @@ export const createTournamentSchema = z.object({
     .trim()
     .min(3, "Укажите место проведения")
     .max(160, "Максимум 160 символов"),
-  buyIn: z.coerce
-    .number()
-    .int("Взнос указывается в рублях")
-    .min(0, "Взнос не может быть отрицательным")
-    .max(1_000_000, "Слишком большой взнос"),
   maxPlayers: z.coerce
     .number()
     .int()
