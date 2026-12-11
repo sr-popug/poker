@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus("unauthorized");
         setError(
           isTelegramEnvironment()
-            ? null
+            ? getErrorMessage(authError)
             : "Откройте мини-приложение через Telegram-бота федерации.",
         );
         return;

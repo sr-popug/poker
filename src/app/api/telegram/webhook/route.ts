@@ -25,6 +25,8 @@ export async function POST(request: Request) {
 
   try {
     const update = await request.json();
+    // В режиме вебхука grammY не инициализируется сам: нужен botInfo из getMe.
+    await instance.init();
     await instance.handleUpdate(update);
     return Response.json({ ok: true });
   } catch (error) {
