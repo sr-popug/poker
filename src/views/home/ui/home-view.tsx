@@ -44,7 +44,7 @@ export function HomeView() {
       <div className='flex items-start justify-between gap-3'>
         <div>
           <p className='text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-400/80'>
-            {BRAND.city} · {BRAND.tagline}
+            {BRAND.tagline}
           </p>
           <h1 className='mt-1.5 text-[26px] font-bold leading-tight tracking-[-0.04em]'>
             Привет, <span className='text-gold-gradient'>{firstName}</span>
