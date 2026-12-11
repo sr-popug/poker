@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   try {
     const body = (await readJson(request)) as { initData?: unknown };
     const initData = typeof body.initData === "string" ? body.initData.trim() : "";
-    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
 
     let user = null;
 
