@@ -33,6 +33,25 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * В вебвью Telegram SDK подгружается отдельным скриптом:
+ * даём ему короткое время, чтобы не уйти на /api/auth с пустым initData.
+ */
+function waitForInitData(timeoutMs = 1500): Promise<string> {
+  return new Promise((resolve) => {
+    const startedAt = Date.now();
+    const check = () => {
+      const initData = getInitData();
+      if (initData || Date.now() - startedAt >= timeoutMs) {
+        resolve(initData);
+        return;
+      }
+      window.setTimeout(check, 100);
+    };
+    check();
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -70,9 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const response = await apiPost<MeResponse>("/api/auth", {
-        initData: getInitData(),
-      });
+      const initData = await waitForInitData();
+      const response = await apiPost<MeResponse>("/api/auth", { initData });
       applyMe(response);
     } catch (authError) {
       if (authError instanceof ApiError && authError.status === 403) {
