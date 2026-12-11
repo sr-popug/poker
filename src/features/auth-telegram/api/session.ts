@@ -64,10 +64,13 @@ function verifySessionToken(token: string): SessionPayload | null {
 
 export async function setSessionCookie(userId: string) {
   const cookieStore = await cookies();
+  const secure = process.env.NODE_ENV === "production";
   cookieStore.set(SESSION_COOKIE, createSessionToken(userId), {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Mini App может открываться в iframe (Telegram Web/Desktop):
+    // SameSite=None нужен, чтобы cookie отправлялась и там.
+    sameSite: secure ? "none" : "lax",
+    secure,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
