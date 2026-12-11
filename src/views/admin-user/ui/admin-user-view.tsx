@@ -7,10 +7,13 @@ import {
   Ban,
   ChevronRight,
   ShieldCheck,
+  ShieldMinus,
+  ShieldPlus,
   ShieldX,
   UserRound,
 } from "lucide-react";
 
+import { useAuth } from "@/features/auth-telegram/model/auth-context";
 import { AdminOnly } from "@/features/admin-access/ui/admin-only";
 import type { AdminUserDetails } from "@/entities/user/model/types";
 import { UserStatusBadge } from "@/entities/user/ui/user-status-badge";
@@ -43,15 +46,18 @@ function AdminUserDetailsScreen() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const query = useApiQuery<AdminUserDetails>(id ? `/api/admin/users/${id}` : null);
+  const { me } = useAuth();
   const { toast } = useToast();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [roleSaving, setRoleSaving] = useState(false);
 
   const data = query.data;
   const user = data?.user;
   const isBlocked = user?.status === "blocked";
+  const isSelf = Boolean(user && me?.user.id === user.id);
 
   async function toggleBlock() {
     if (!user) return;
@@ -71,6 +77,28 @@ function AdminUserDetailsScreen() {
       toast(getErrorMessage(error), "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function toggleRole() {
+    if (!user) return;
+    setRoleSaving(true);
+    try {
+      const nextRole = user.role === "admin" ? "member" : "admin";
+      await apiPost(`/api/admin/users/${user.id}/role`, { role: nextRole });
+      hapticNotification("success");
+      toast(
+        nextRole === "admin"
+          ? "Назначен администратором"
+          : "Права администратора сняты",
+        "success",
+      );
+      await query.reload();
+    } catch (error) {
+      hapticNotification("error");
+      toast(getErrorMessage(error), "error");
+    } finally {
+      setRoleSaving(false);
     }
   }
 
@@ -156,6 +184,39 @@ function AdminUserDetailsScreen() {
             {isBlocked ? "Разблокировать" : "Заблокировать"}
           </Button>
         </div>
+      </Card>
+
+      <Card variant="default" padding="lg">
+        <div className="flex items-center gap-2 text-[13px] font-bold">
+          <ShieldCheck className="size-4 text-gold-400" />
+          Права доступа
+        </div>
+        <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+          {user.role === "admin"
+            ? "Администратор: управляет турнирами, участниками и правами доступа."
+            : "Участник: регистрируется на турниры и видит свою статистику."}
+        </p>
+        <Button
+          className="mt-3"
+          fullWidth
+          variant={user.role === "admin" ? "danger" : "success"}
+          loading={roleSaving}
+          disabled={isSelf}
+          icon={
+            user.role === "admin" ? (
+              <ShieldMinus className="size-4" />
+            ) : (
+              <ShieldPlus className="size-4" />
+            )
+          }
+          onClick={() => void toggleRole()}
+        >
+          {isSelf
+            ? "Это вы — роль изменить нельзя"
+            : user.role === "admin"
+              ? "Снять права администратора"
+              : "Назначить администратором"}
+        </Button>
       </Card>
 
       <div className="grid grid-cols-2 gap-2.5">

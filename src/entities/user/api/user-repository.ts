@@ -191,12 +191,11 @@ export function setUserConsent(userId: string) {
 }
 
 export function setUserRole(userId: string, role: UserRole) {
-  if (role === "admin") {
-    run("UPDATE users SET role = 'admin', updated_at = ? WHERE id = ?", [
-      new Date().toISOString(),
-      userId,
-    ]);
-  }
+  run("UPDATE users SET role = ?, updated_at = ? WHERE id = ?", [
+    role,
+    new Date().toISOString(),
+    userId,
+  ]);
 }
 
 export function setUserBlocked(
