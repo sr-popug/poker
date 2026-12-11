@@ -40,8 +40,8 @@ export function validateTelegramInitData(
   }
 
   params.delete("hash");
-  // signature появился позже и не входит в data_check_string
-  params.delete("signature");
+  // signature входит в data-check-string для hash (исключается только при
+  // проверке Ed25519 у третьих лиц), поэтому его не удаляем.
 
   const dataCheckString = [...params.entries()]
     // Обычная лексикографическая сортировка: localeCompare зависит от локали сервера.
