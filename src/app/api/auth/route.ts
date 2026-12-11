@@ -33,11 +33,37 @@ export async function POST(request: Request) {
         const validated = validateTelegramInitData(initData, botToken);
         user = upsertTelegramUser(validated.user);
       } catch (error) {
+        // Диагностика без раскрытия токена: какой бот настроен на сервере.
+        const details: string[] = [];
+        const rawToken = process.env.TELEGRAM_BOT_TOKEN ?? "";
+        if (rawToken !== rawToken.trim()) details.push("в токене лишние пробелы");
+        details.push(`id бота сервера: ${botToken.split(":")[0]}`);
+        try {
+          const me = (await fetch(
+            `https://api.telegram.org/bot${botToken}/getMe`,
+            { cache: "no-store" },
+          ).then((response) => response.json())) as {
+            ok?: boolean;
+            result?: { username?: string };
+          };
+          if (me.ok && me.result?.username) {
+            details.push(`бот сервера: @${me.result.username}`);
+          } else {
+            details.push("токен сервера невалиден");
+          }
+        } catch {
+          // Сеть недоступна — оставляем только базовую ошибку.
+        }
+        const receivedKeys = [...new URLSearchParams(initData).keys()];
+        details.push(`поля initData: ${receivedKeys.join(", ")}`);
+
         throw new HttpError(
           401,
-          error instanceof Error
-            ? error.message
-            : "Не удалось проверить данные Telegram",
+          `${
+            error instanceof Error
+              ? error.message
+              : "Не удалось проверить данные Telegram"
+          }${details.length > 0 ? ` (${details.join(", ")})` : ""}`,
           "invalid_init_data",
         );
       }
